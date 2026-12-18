@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Secuenciador de Bolsillo - Hardware Musical</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        /* Reset & Base Styles */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 12px;
+            min-height: 100vh;
+            background: radial-gradient(circle at 50% 30%, #2a241e 0%, #120f0d 100%);
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #e6d3a3;
+            overflow-x: hidden;
+        }
+
+        /* Brushed Brass Chassis */
+        .brass-chassis {
+            width: 100%;
+            max-width: 390px;
+            background:
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 255, 255, 0.03) 0px,
+                    rgba(255, 255, 255, 0.03) 1px,
+                    transparent 1px,
+                    transparent 3px
+                ),
+                linear-gradient(145deg, #e7cc88 0%, #c8a256 32%, #a67f36 70%, #d8b870 100%);
+            border-radius: 28px;
+            padding: 14px;
+            box-shadow:
+                0 28px 60px rgba(0, 0, 0, 0.78),
+                0 10px 20px rgba(0, 0, 0, 0.55),
+                inset 0 2px 3px rgba(255, 248, 220, 0.75),
+                inset 0 -4px 6px rgba(90, 62, 18, 0.8),
+                inset 2px 0 4px rgba(255, 240, 190, 0.5),
+                inset -3px 0 5px rgba(80, 56, 15, 0.65);
+            position: relative;
+        }
+
+        /* Matte Black Faceplate */
+        .faceplate {
+            background:
+                radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.05), transparent 55%),
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 255, 255, 0.015) 0px,
+                    rgba(255, 255, 255, 0.015) 1px,
+                    transparent 1px,
+                    transparent 2px
+                ),
+                linear-gradient(160deg, #1b1b1c 0%, #121213 60%, #0d0d0e 100%);
+            border-radius: 18px;
+            padding: 16px 14px 18px 14px;
+            position: relative;
+            box-shadow:
+                inset 0 2px 6px rgba(0, 0, 0, 0.9),
+                0 1px 1px rgba(255, 235, 175, 0.35);
+            border: 1px solid #090909;
+        }
+
+        /* Corner Screws */
+        .screw {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #4a4a4e, #1a1a1c 65%, #080809);
+            box-shadow:
+                inset 0 1px 2px rgba(255, 255, 255, 0.25),
+                0 2px 3px rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        .screw::after {
+            content: '';
+            width: 8px;
+            height: 2px;
+            background: #0a0a0b;
+            border-radius: 1px;
+            box-shadow: 0 1px 0 rgba(255,255,255,0.1);
+            transform: rotate(35deg);
+        }
+        .screw.tl { top: 8px; left: 8px; }
+        .screw.tr { top: 8px; right: 8px; }
+        .screw.bl { bottom: 8px; left: 8px; }
+        .screw.br { bottom: 8px; right: 8px; }
+
+        /* Engraved Labels */
+        .engraved {
+            color: #e4cfa0;
+            text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 230, 170, 0.12);
+            letter-spacing: 0.08em;
+            font-weight: 600;
+        }
+
+        /* Brushed Conic Brass Knob */
+        .knob-dial {
+            border-radius: 50%;
+            background:
+                radial-gradient(circle at 50% 50%, rgba(255,255,255,0.15) 0%, transparent 55%),
+                conic-gradient(
+                    from 0deg,
+                    #c69e50, #f3e0ab, #b3893b, #e8cf8a,
+                    #a87e32, #f5e5b8, #b78d3f, #e4c67d, #c69e50
+                );
+            box-shadow:
+                0 8px 16px rgba(0, 0, 0, 0.85),
+                0 3px 5px rgba(0, 0, 0, 0.7),
+                inset 0 2px 2px rgba(255, 248, 220, 0.8),
+                inset 0 -3px 5px rgba(85, 60, 18, 0.85);
+            position: relative;
+            cursor: grab;
+            touch-action: none;
+            transition: transform 0.08s cubic-bezier(0.22, 1, 0.36, 1);
+            border: 1.5px solid #8a6523;
+        }
+        .knob-dial:active {
+            cursor: grabbing;
+        }
+        .knob-indicator {
+            position: absolute;
+            top: 8%;
+            left: 50%;
+            width: 3px;
+            height: 22%;
+            background: #2b1d07;
+            transform: translateX(-50%);
+            border-radius: 2px;
+            box-shadow: 0 0 1px rgba(255,255,255,0.35);
+        }
+        .knob-cap {
+            position: absolute;
+            inset: 14%;
+            border-radius: 50%;
+            background:
+                conic-gradient(
+                    from 20deg,
+                    #d1ae62, #f6e7bd, #ba9143, #ebd494,
+                    #b08639, #f7e9c3, #bd9446, #e5c982, #d1ae62
+                );
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.5), 0 1px 2px rgba(0,0,0,0.4);
+            pointer-events: none;
+        }
+
+        /* OLED Amber Display */
+        .oled-screen {
+            background: linear-gradient(180deg, #0b0702 0%, #160e04 50%, #090602 100%);
+            border-radius: 10px;
+            border: 2px solid #2c2419;
+            box-shadow:
+                inset 0 2px 10px rgba(0, 0, 0, 0.95),
+                0 1px 1px rgba(255, 220, 140, 0.2),
+                0 0 12px rgba(255, 174, 0, 0.08);
+            font-family: 'Share Tech Mono', monospace;
+            color: #ffb830;
+            position: relative;
+            overflow: hidden;
+        }
+        .oled-screen::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0,0,0,0.18) 0px,
+                rgba(0,0,0,0.18) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 2;
+        }
+        .oled-scroll {
+            overflow-x: auto;
+            overflow-y: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: #7c5612 #120c04;
+        }
+        .oled-scroll::-webkit-scrollbar {
+            height: 4px;
+        }
+        .oled-scroll::-webkit-scrollbar-track {
+            background: #120c04;
+        }
+        .oled-scroll::-webkit-scrollbar-thumb {
+            background: #8a5d0d;
+            border-radius: 2px;
+        }
+
+        /* 3-Position Accidental Toggle Switch */
+        .switch-slot {
+            width: 18px;
+            height: 62px;
+            background: linear-gradient(90deg, #050505, #181818, #050505);
+            border-radius: 9px;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.95), 0 1px 0 rgba(255,230,170,0.18);
+            position: relative;
+            cursor: pointer;
+            touch-action: none;
+        }
+        .switch-lever {
+            position: absolute;
+            left: 50%;
+            width: 24px;
+            height: 18px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            background: radial-gradient(circle at 35% 30%, #f7e9be, #c79f52 55%, #7e5c21);
+            box-shadow:
+                0 4px 8px rgba(0,0,0,0.85),
+                inset 0 1px 2px rgba(255,255,255,0.75);
+            transition: top 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 1px solid #6b4d18;
+        }
+
+        /* Knurled Tempo Scroll Wheel */
+        .wheel-housing {
+            width: 26px;
+            height: 68px;
+            background: #060606;
+            border-radius: 6px;
+            padding: 3px;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.95), 0 1px 0 rgba(255,230,170,0.15);
+            position: relative;
+            cursor: ns-resize;
+            touch-action: none;
+            overflow: hidden;
+        }
+        .wheel-drum {
+            width: 100%;
+            height: 100%;
+            border-radius: 4px;
+            background:
+                repeating-linear-gradient(
+                    0deg,
+                    #73531a 0px,
+                    #d9b86c 2px,
+                    #f5e4b0 3px,
+                    #8f6a24 5px
+                ),
+                linear-gradient(90deg, #5e4212, #e5c678, #5e4212);
+            background-size: 100% 10px, 100% 100%;
+            box-shadow: inset 0 8px 10px rgba(0,0,0,0.65), inset 0 -8px 10px rgba(0,0,0,0.65);
+        }
+
+        /* Mini BPM Screen */
+        .bpm-screen {
+            background: #090909;
+            border: 1.5px solid #2b2b2b;
+            border-radius: 5px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.95);
+            font-family: 'Share Tech Mono', monospace;
+            color: #e8e2d5;
+            min-width: 44px;
+            text-align: center;
+        }
+
+        /* Tactile Brass Buttons */
+        .brass-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background:
+                radial-gradient(circle at 35% 28%, #f8ecc5 0%, #d3af62 42%, #9a742d 85%, #6e5019 100%);
+            border: 2px solid #4a3510;
+            box-shadow:
+                0 5px 10px rgba(0,0,0,0.85),
+                0 2px 0 #3f2d0d,
+                inset 0 2px 2px rgba(255,250,230,0.85),
+                inset 0 -3px 4px rgba(85,58,15,0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+            position: relative;
+        }
+        .brass-btn:active, .brass-btn.pressed {
+            transform: translateY(2px);
+            box-shadow:
+                0 2px 4px rgba(0,0,0,0.9),
+                inset 0 2px 4px rgba(70,48,12,0.85);
+        }
+        .brass-btn.active-rest {
+            box-shadow:
+                0 0 12px rgba(255, 174, 0, 0.7),
+                0 3px 6px rgba(0,0,0,0.85),
+                inset 0 0 6px rgba(255, 184, 48, 0.85);
+        }
+        .brass-btn.playing {
+            box-shadow:
+                0 0 14px rgba(74, 222, 128, 0.75),
+                0 3px 6px rgba(0,0,0,0.85),
+                inset 0 0 6px rgba(74, 222, 128, 0.7);
+        }
+
+        /* Green Plus Glow */
+        .green-plus {
+            color: #16a34a;
+            text-shadow: 0 0 8px rgba(74, 222, 128, 0.9), 0 0 2px rgba(255, 255, 255, 0.9);
+            font-weight: 900;
+            font-size: 28px;
+            line-height: 1;
+        }
+
+        /* Speaker Grille */
+        .speaker-grille {
+            width: 52px;
+            height: 52px;
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 3px;
+            padding: 6px;
+            border-radius: 50%;
+            align-items: center;
+            justify-items: center;
+        }
+        .speaker-hole {
+            width: 3.5px;
+            height: 3.5px;
+            background: #040404;
+            border-radius: 50%;
+            box-shadow: inset 0 1px 1px rgba(0,0,0,0.9), 0 0.5px 0 rgba(255,230,170,0.12);
+        }
+        .speaker-hole.empty {
+            visibility: hidden;
+        }
+
+        /* Status LED */
+        .led {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #2b261e;
+            box-shadow: inset 0 1px 2px rgba(0,0,0,0.9);
+            transition: background 0.15s, box-shadow 0.15s;
+        }
+        .led.on-amber {
+            background: #ffb830;
+            box-shadow: 0 0 8px #ffb830, 0 0 2px #fff;
+        }
+        .led.on-green {
+            background: #4ade80;
+            box-shadow: 0 0 8px #4ade80, 0 0 2px #fff;
+        }
+
+        /* Discrete Utility Bar Below Device */
+        .utility-bar {
+            width: 100%;
+            max-width: 390px;
+            margin-top: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .util-btn {
+            background: rgba(255, 232, 179, 0.08);
+            border: 1px solid rgba(212, 175, 98, 0.28);
+            color: #d9c496;
+            font-size: 12px;
+            padding: 7px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .util-btn:hover, .util-btn:active {
+            background: rgba(212, 175, 98, 0.2);
+            color: #fff3d1;
+        }
+        .util-select {
+            background: #1c1814;
+            border: 1px solid rgba(212, 175, 98, 0.32);
+            color: #e4cfa0;
+            font-size: 12px;
+            padding: 6px 10px;
+            border-radius: 10px;
+            outline: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Hardware Pocket Sequencer -->
+    <div class="brass-chassis" role="application" aria-label="Secuenciador musical de bolsillo">
+        <div class="faceplate">
+            <!-- 4 Corner Screws -->
+            <div class="screw tl"></div>
+            <div class="screw tr"></div>
+            <div class="screw bl"></div>
+            <div class="screw br"></div>
+
+            <!-- TOP ROW: Note Knob (Left) + OLED Staff Screen & Accidental Switch (Right) -->
+            <div class="grid grid-cols-12 gap-2 items-start pt-2">
+                <!-- Big Note Knob (C D E F G A B) -->
+                <div class="col-span-6 flex flex-col items-center">
+                    <div class="relative w-[148px] h-[148px] flex items-center justify-center" id="noteKnobContainer">
+                        <!-- Dial markings generated by JS for precise angles -->
+                        <div class="knob-dial w-[92px] h-[92px]" id="noteKnob" title="Arrastra o toca para elegir nota">
+                            <div class="knob-cap"></div>
+                            <div class="knob-indicator"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: OLED Screen + Accidental Toggle -->
+                <div class="col-span-6 flex flex-col items-center gap-3">
+                    <!-- OLED Amber Screen -->
+                    <div class="oled-screen w-full h-[78px] px-2 py-1.5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between text-[11px] leading-none border-b border-amber-500/20 pb-1">
+                            <span id="oledStatusText" class="tracking-wide truncate">C4 · ♩ · (#1)</span>
+                            <span id="oledCountText" class="text-[10px] opacity-80">0/32</span>
+                        </div>
+                        <div class="oled-scroll w-full h-[48px] flex items-center" id="staffScroll">
+                            <svg id="staffSvg" height="46" viewBox="0 0 180 46" class="block flex-shrink-0"></svg>
+                        </div>
+                    </div>
+
+                    <!-- Accidental 3-Position Switch -->
+                    <div class="flex flex-col items-center mt-1">
+                        <div class="flex items-center gap-3">
+                            <div class="switch-slot" id="accidentalSwitch" title="Bemol, Natural o Sostenido">
+                                <div class="switch-lever" id="accidentalLever" style="top: 50%;"></div>
+                            </div>
+                            <div class="flex flex-col justify-between h-[62px] text-[15px] engraved leading-none py-0.5">
+                                <button type="button" data-acc="-1" class="acc-label text-left hover:text-amber-300">♭</button>
+                                <button type="button" data-acc="0" class="acc-label text-left hover:text-amber-300">♮</button>
+                                <button type="button" data-acc="1" class="acc-label text-left hover:text-amber-300">♯</button>
+                            </div>
+                        </div>
+                        <span class="engraved text-[9px] mt-1.5">ACCIDENTAL</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MIDDLE ROW: Octave Knob + Duration/Rest Knob + Tempo Scroll Wheel -->
+            <div class="grid grid-cols-12 gap-1 items-center mt-3">
+                <!-- Octave Knob (1 to 7, 4 at Top Center) -->
+                <div class="col-span-4 flex flex-col items-center">
+                    <div class="relative w-[92px] h-[92px] flex items-center justify-center" id="octaveKnobContainer">
+                        <div class="knob-dial w-[50px] h-[50px]" id="octaveKnob" title="Octava (4 en el centro superior)">
+                            <div class="knob-cap"></div>
+                            <div class="knob-indicator"></div>
+                        </div>
+                    </div>
+                    <span class="engraved text-[9px] -mt-1">OCTAVE</span>
+                </div>
+
+                <!-- Duration / Rest Knob -->
+                <div class="col-span-4 flex flex-col items-center">
+                    <div class="relative w-[92px] h-[92px] flex items-center justify-center" id="durationKnobContainer">
+                        <div class="knob-dial w-[50px] h-[50px]" id="durationKnob" title="Duración de nota o silencio">
+                            <div class="knob-cap"></div>
+                            <div class="knob-indicator"></div>
+                        </div>
+                    </div>
+                    <span class="engraved text-[9px] -mt-1 whitespace-nowrap">DURATION / REST</span>
+                </div>
+
+                <!-- Tempo Scroll Wheel & Digital BPM Screen -->
+                <div class="col-span-4 flex flex-col items-center">
+                    <div class="flex items-center gap-1.5 h-[84px]">
+                        <div class="led" id="tempoLed"></div>
+                        <div class="wheel-housing" id="tempoWheel" title="Desliza arriba/abajo para ajustar BPM">
+                            <div class="wheel-drum" id="wheelDrum"></div>
+                        </div>
+                        <div class="flex flex-col items-center gap-1">
+                            <button type="button" id="bpmUpBtn" class="text-[10px] engraved px-1 leading-none">▲</button>
+                            <div class="bpm-screen px-1.5 py-1">
+                                <div id="bpmValue" class="text-[15px] leading-none font-bold">120</div>
+                                <div class="text-[8px] opacity-60 tracking-widest mt-0.5">BPM</div>
+                            </div>
+                            <button type="button" id="bpmDownBtn" class="text-[10px] engraved px-1 leading-none">▼</button>
+                        </div>
+                    </div>
+                    <span class="engraved text-[9px] mt-0.5">TEMPO</span>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: Speaker Grille + REST, ADD, PLAY Brass Buttons -->
+            <div class="grid grid-cols-12 gap-2 items-center mt-4 pb-1">
+                <!-- Speaker Grille -->
+                <div class="col-span-3 flex items-center justify-center">
+                    <div class="speaker-grille" id="speakerGrille"></div>
+                </div>
+
+                <!-- REST Button -->
+                <div class="col-span-3 flex flex-col items-center">
+                    <button type="button" class="brass-btn" id="restBtn" aria-label="Activar o desactivar silencio">
+                        <svg id="restIcon" width="22" height="28" viewBox="0 0 24 36" class="transition-all duration-150">
+                            <path d="M9 3 L16 11 C13 13 11.5 15 11.5 17.5 C11.5 19.5 13 21 15 23 L17.5 26 C15 25 12.5 24.5 10.5 25.5 C8.5 26.5 8 28.5 9.5 31 C10.5 32.5 11.5 33.5 12.5 34.5 C9 33.5 6 30.5 5.5 27 C5 23.5 7.5 21 10.5 21 C11.5 21 12.5 21.2 13.5 21.6 L7.5 14.5 C10 12.5 11.5 10.5 11.5 8.5 C11.5 6.8 10.5 5 9 3 Z" fill="#1b1407"/>
+                        </svg>
+                    </button>
+                    <div class="flex items-center gap-1 mt-1.5">
+                        <div class="led" id="restLed"></div>
+                        <span class="engraved text-[9px]">REST</span>
+                    </div>
+                </div>
+
+                <!-- ADD Button -->
+                <div class="col-span-3 flex flex-col items-center">
+                    <button type="button" class="brass-btn" id="addBtn" aria-label="Añadir nota o silencio al pentagrama">
+                        <span class="green-plus">+</span>
+                    </button>
+                    <span class="engraved text-[9px] mt-1.5">ADD</span>
+                </div>
+
+                <!-- PLAY Button -->
+                <div class="col-span-3 flex flex-col items-center">
+                    <button type="button" class="brass-btn" id="playBtn" aria-label="Reproducir o detener secuencia">
+                        <svg id="playIcon" width="18" height="18" viewBox="0 0 24 24" fill="#1b1407">
+                            <path d="M6 4l15 8-15 8z"/>
+                        </svg>
+                    </button>
+                    <span class="engraved text-[9px] mt-1.5" id="playLabel">PLAY</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Discrete Utility Controls Outside Main Hardware Plate -->
+    <div class="utility-bar">
+        <div class="flex gap-2">
+            <button type="button" class="util-btn" id="undoBtn">Deshacer última</button>
+            <button type="button" class="util-btn" id="clearBtn">Limpiar</button>
+        </div>
+        <select id="timbreSelect" class="util-select" aria-label="Selector de timbre">
+            <option value="epiano">Piano eléctrico</option>
+            <option value="pluck">Cuerda pulsada</option>
+            <option value="warm">Onda cálida</option>
+            <option value="retro">Sintetizador retro</option>
+        </select>
+    </div>
+
+    <script>
+        /* =====================================================================
+           DATA & MUSICAL CONSTANTS
+           ===================================================================== */
+        const NOTES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+        const NOTE_SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+        const NOTE_DIATONIC = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+
+        const ACCIDENTALS = [
+            { value: -1, symbol: '♭', name: 'Bemol' },
+            { value: 0, symbol: '♮', name: 'Natural' },
+            { value: 1, symbol: '♯', name: 'Sostenido' }
+        ];
+
+        const DURATIONS = [
+            { id: 'whole', beats: 4, noteSym: '𝅝', restSym: '𝄻', label: 'Redonda' },
+            { id: 'half', beats: 2, noteSym: '𝅗𝅥', restSym: '𝄼', label: 'Blanca' },
+            { id: 'quarter', beats: 1, noteSym: '♩', restSym: '𝄽', label: 'Negra' },
+            { id: 'eighth', beats: 0.5, noteSym: '♪', restSym: '𝄾', label: 'Corchea' },
+            { id: 'sixteenth', beats: 0.25, noteSym: '𝅘𝅥𝅯', restSym: '𝄿', label: 'Semicorchea' }
+        ];
+
+        // Crisp inline SVG icons for the 5 musical durations
+        function getDurationSVG(id, color = 'currentColor', size = 20) {
+            switch (id) {
+                case 'whole':
+                    return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <ellipse cx="14" cy="14" rx="7.5" ry="5" transform="rotate(-14 14 14)" stroke="${color}" stroke-width="2.5"/>
+                    </svg>`;
+                case 'half':
+                    return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <ellipse cx="11.5" cy="20.5" rx="5.5" ry="3.8" transform="rotate(-18 11.5 20.5)" stroke="${color}" stroke-width="2.2"/>
+                        <line x1="16.5" y1="19.5" x2="16.5" y2="3.5" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+                    </svg>`;
+                case 'quarter':
+                    return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <ellipse cx="11.5" cy="20.5" rx="5.6" ry="3.9" transform="rotate(-18 11.5 20.5)" fill="${color}"/>
+                        <line x1="16.5" y1="19.5" x2="16.5" y2="3.5" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>`;
+                case 'eighth':
+                    return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <ellipse cx="10.5" cy="20.5" rx="5.4" ry="3.8" transform="rotate(-18 10.5 20.5)" fill="${color}"/>
+                        <line x1="15.3" y1="19.5" x2="15.3" y2="3.5" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+                        <path d="M15.3 4 C20 5.5 23 9.5 21.5 14.2" stroke="${color}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                    </svg>`;
+                case 'sixteenth':
+                    return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <ellipse cx="10.5" cy="21" rx="5.2" ry="3.7" transform="rotate(-18 10.5 21)" fill="${color}"/>
+                        <line x1="15.2" y1="20" x2="15.2" y2="3.5" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+                        <path d="M15.2 4 C20 5.2 22.8 8.4 21.6 12.2" stroke="${color}" stroke-width="2" stroke-linecap="round" fill="none"/>
+                        <path d="M15.2 9.2 C20 10.4 22.8 13.6 21.6 17.4" stroke="${color}" stroke-width="2" stroke-linecap="round" fill="none"/>
+                    </svg>`;
+                default:
+                    return '';
+            }
+        }
+
+        // Application State
+        const state = {
+            noteIndex: 0,       // 0 = C
+            accidental: 0,      // -1 = flat, 0 = natural, 1 = sharp
+            octave: 4,          // 4 = Middle C (C4) & A4=440Hz (centered at top)
+            durationIndex: 2,   // 2 = Quarter note (♩)
+            tempo: 120,         // BPM (40 - 240)
+            isRest: false,      // Rest mode toggle
+            timbre: 'epiano',   // epiano | pluck | warm
+            sequence: [
+                // Subtle starter phrase so the OLED staff looks alive right away
+                { type: 'note', note: 'C', accidental: 0, octave: 4, durationIndex: 2 },
+                { type: 'note', note: 'E', accidental: 0, octave: 4, durationIndex: 2 },
+                { type: 'note', note: 'G', accidental: 0, octave: 4, durationIndex: 2 },
+                { type: 'note', note: 'C', accidental: 0, octave: 5, durationIndex: 2 }
+            ],
+            isPlaying: false,
+            playingIndex: -1,
+            wheelOffset: 0
+        };
+
+        /* =====================================================================
+           WEB AUDIO API SYNTHESIZER (iOS & Android Safe)
+           ===================================================================== */
+        let audioCtx = null;
+        let playbackTimers = [];
+
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        function getFrequency(note, accidental, octave) {
+            // Standard MIDI note number: C4 = 60, A4 = 69 (440 Hz)
+            const midi = (octave + 1) * 12 + NOTE_SEMITONES[note] + accidental;
+            return 440 * Math.pow(2, (midi - 69) / 12);
+        }
+
+        function playTone(freq, durationSec) {
+            ensureAudioContext();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            filter.type = 'lowpass';
+
+            if (state.timbre === 'epiano') {
+                osc1.type = 'triangle';
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(freq * 2, now);
+                filter.frequency.setValueAtTime(Math.min(freq * 5, 4200), now);
+            } else if (state.timbre === 'retro') {
+                // Retro analog/8-bit synth (detuned square + sawtooth through snappy lowpass)
+                osc1.type = 'square';
+                osc2.type = 'sawtooth';
+                osc2.detune.setValueAtTime(12, now);
+                osc2.frequency.setValueAtTime(freq, now);
+                filter.type = 'lowpass';
+                filter.Q.setValueAtTime(4, now);
+                filter.frequency.setValueAtTime(Math.min(freq * 7, 5200), now);
+                filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.4, 320), now + Math.min(0.25, durationSec * 0.8));
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.18, now + 0.008);
+                gain.gain.exponentialRampToValueAtTime(0.1, now + Math.min(0.12, durationSec * 0.5));
+                gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+            } else {
+                // Warm synth
+                osc1.type = 'sine';
+                osc2.type = 'triangle';
+                osc2.detune.setValueAtTime(6, now);
+                osc2.frequency.setValueAtTime(freq, now);
+                filter.frequency.setValueAtTime(Math.min(freq * 3, 2600), now);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.25, now + 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+            }
+
+            osc1.frequency.setValueAtTime(freq, now);
+
+            const osc2Gain = audioCtx.createGain();
+            osc2Gain.gain.value = state.timbre === 'epiano' ? 0.12 : 0.35;
+
+            osc1.connect(filter);
+            osc2.connect(osc2Gain);
+            osc2Gain.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + durationSec + 0.05);
+            osc2.stop(now + durationSec + 0.05);
+        }
+
+        function previewCurrentNote() {
+            if (state.isRest || state.isPlaying) return;
+            const note = NOTES[state.noteIndex];
+            const freq = getFrequency(note, state.accidental, state.octave);
+            playTone(freq, 0.24);
+        }
+
+        /* =====================================================================
+           BUILD SPEAKER GRILLE & KNOB MARKINGS
+           ===================================================================== */
+        function buildSpeakerGrille() {
+            const grille = document.getElementById('speakerGrille');
+            const pattern = [
+                0, 0, 1, 1, 1, 0, 0,
+                0, 1, 1, 1, 1, 1, 0,
+                1, 1, 1, 1, 1, 1, 1,
+                1, 1, 1, 1, 1, 1, 1,
+                1, 1, 1, 1, 1, 1, 1,
+                0, 1, 1, 1, 1, 1, 0,
+                0, 0, 1, 1, 1, 0, 0
+            ];
+            pattern.forEach(active => {
+                const dot = document.createElement('div');
+                dot.className = 'speaker-hole' + (active ? '' : ' empty');
+                grille.appendChild(dot);
+            });
+        }
+
+        function createCircularLabels(containerId, items, radius, startDeg, endDeg, onClickItem, fontSize = '13px', isHtml = false) {
+            const container = document.getElementById(containerId);
+            const count = items.length;
+            items.forEach((label, i) => {
+                const angleDeg = startDeg + (i * (endDeg - startDeg)) / (count - 1);
+                const rad = (angleDeg - 90) * (Math.PI / 180);
+                const x = Math.cos(rad) * radius;
+                const y = Math.sin(rad) * radius;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                if (isHtml) {
+                    btn.innerHTML = label;
+                } else {
+                    btn.textContent = label;
+                }
+                btn.className = 'engraved absolute flex items-center justify-center hover:text-amber-300 transition-colors cursor-pointer';
+                btn.style.fontSize = fontSize;
+                btn.style.left = `calc(50% + ${x}px)`;
+                btn.style.top = `calc(50% + ${y}px)`;
+                btn.style.transform = 'translate(-50%, -50%)';
+                btn.style.width = '24px';
+                btn.style.height = '24px';
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    ensureAudioContext();
+                    onClickItem(i);
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        /* =====================================================================
+           ROTARY KNOB INTERACTION (Touch & Mouse Drag)
+           ===================================================================== */
+        function setupKnobDrag(knobEl, getValue, setValue, min, max, sensitivity = 22) {
+            let startY = 0;
+            let startVal = 0;
+            let dragging = false;
+
+            const onStart = (clientY) => {
+                ensureAudioContext();
+                dragging = true;
+                startY = clientY;
+                startVal = getValue();
+            };
+
+            const onMove = (clientY) => {
+                if (!dragging) return;
+                const delta = Math.round((startY - clientY) / sensitivity);
+                const next = Math.max(min, Math.min(max, startVal + delta));
+                if (next !== getValue()) {
+                    setValue(next);
+                }
+            };
+
+            const onEnd = () => {
+                dragging = false;
+            };
+
+            knobEl.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                onStart(e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => onMove(e.clientY));
+            window.addEventListener('mouseup', onEnd);
+
+            knobEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    onStart(e.touches[0].clientY);
+                }
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (dragging && e.touches.length === 1) {
+                    onMove(e.touches[0].clientY);
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', onEnd);
+
+            // Tap to cycle forward for quick mobile use
+            knobEl.addEventListener('click', () => {
+                if (Math.abs(startY) < 0) return;
+            });
+        }
+
+        /* =====================================================================
+           UI UPDATES & OLED SVG MUSICAL STAFF
+           ===================================================================== */
+        function updateKnobsUI() {
+            // Note Knob: -135° (C) to +135° (B)
+            const noteAngle = -135 + (state.noteIndex / (NOTES.length - 1)) * 270;
+            document.getElementById('noteKnob').style.transform = `rotate(${noteAngle}deg)`;
+
+            // Octave Knob: 1 to 7 -> -135° to +135° (Octave 4 is EXACTLY at 0° top center!)
+            const octAngle = -135 + ((state.octave - 1) / 6) * 270;
+            document.getElementById('octaveKnob').style.transform = `rotate(${octAngle}deg)`;
+
+            // Duration Knob: 0 to 4 -> -120° to +120°
+            const durAngle = -120 + (state.durationIndex / (DURATIONS.length - 1)) * 240;
+            document.getElementById('durationKnob').style.transform = `rotate(${durAngle}deg)`;
+
+            // Accidental Lever position: flat = 18%, natural = 50%, sharp = 82%
+            const leverTop = state.accidental === -1 ? '18%' : state.accidental === 0 ? '50%' : '82%';
+            document.getElementById('accidentalLever').style.top = leverTop;
+
+            // Tempo BPM display
+            document.getElementById('bpmValue').textContent = state.tempo;
+
+            // REST Button & LED
+            const restBtn = document.getElementById('restBtn');
+            const restLed = document.getElementById('restLed');
+            const restIconPath = document.querySelector('#restIcon path');
+            if (state.isRest) {
+                restBtn.classList.add('active-rest');
+                restLed.classList.add('on-amber');
+                if (restIconPath) {
+                    restIconPath.setAttribute('fill', '#fff3d1');
+                    restIconPath.style.filter = 'drop-shadow(0 0 4px rgba(255,184,48,0.95))';
+                }
+            } else {
+                restBtn.classList.remove('active-rest');
+                restLed.classList.remove('on-amber');
+                if (restIconPath) {
+                    restIconPath.setAttribute('fill', '#1b1407');
+                    restIconPath.style.filter = 'none';
+                }
+            }
+
+            // OLED Status Line with inline SVG duration icon
+            const durObj = DURATIONS[state.durationIndex];
+            const accSym = state.accidental === -1 ? '♭' : state.accidental === 1 ? '♯' : '';
+            const nextIdx = state.sequence.length + 1;
+            const statusEl = document.getElementById('oledStatusText');
+            if (state.isRest) {
+                statusEl.innerHTML = `<span class="inline-flex items-center gap-1">SIL · ${durObj.restSym} · (#${nextIdx})</span>`;
+            } else {
+                const durSvg = getDurationSVG(durObj.id, '#ffb830', 13);
+                statusEl.innerHTML = `<span class="inline-flex items-center gap-1">${NOTES[state.noteIndex]}${accSym}${state.octave} · <span class="inline-flex items-center">${durSvg}</span> · (#${nextIdx})</span>`;
+            }
+            document.getElementById('oledCountText').textContent = `${state.sequence.length}/32`;
+        }
+
+        function renderStaff() {
+            const svg = document.getElementById('staffSvg');
+            const itemSpacing = 28;
+            const leftPad = 32;
+            const width = Math.max(180, leftPad + state.sequence.length * itemSpacing + 16);
+            svg.setAttribute('width', width);
+            svg.setAttribute('viewBox', `0 0 ${width} 46`);
+
+            // Staff lines Y positions (top F5=11, D5=16, B4=21, G4=26, bottom E4=31)
+            const linesY = [11, 16, 21, 26, 31];
+            let markup = '';
+
+            // Draw 5 staff lines
+            linesY.forEach(y => {
+                markup += `<line x1="2" y1="${y}" x2="${width - 2}" y2="${y}" stroke="rgba(255,184,48,0.45)" stroke-width="0.9"/>`;
+            });
+
+            // Treble Clef symbol
+            markup += `<text x="5" y="30" fill="#ffb830" font-size="29" font-family="serif">𝄞</text>`;
+
+            // Draw each note or rest in sequence
+            state.sequence.forEach((item, idx) => {
+                const x = leftPad + idx * itemSpacing;
+                const isActive = idx === state.playingIndex;
+                const color = isActive ? '#ffffff' : '#ffb830';
+                const glow = isActive ? 'filter: drop-shadow(0 0 4px #ffcf66);' : '';
+
+                if (isActive) {
+                    markup += `<rect x="${x - 10}" y="4" width="20" height="38" rx="4" fill="rgba(255,184,48,0.18)"/>`;
+                }
+
+                if (item.type === 'rest') {
+                    const sym = DURATIONS[item.durationIndex].restSym;
+                    markup += `<text x="${x}" y="25" text-anchor="middle" fill="${color}" font-size="16" style="${glow}">${sym}</text>`;
+                } else {
+                    // Calculate vertical step relative to E4 (bottom line = step 0, y = 31)
+                    // Each diatonic step is 2.5px
+                    const stepFromC4 = (item.octave - 4) * 7 + NOTE_DIATONIC[item.note];
+                    const stepFromE4 = stepFromC4 - 2;
+                    const y = Math.max(5, Math.min(41, 31 - stepFromE4 * 2.5));
+
+                    // Ledger lines (e.g., C4 below staff, A5 above staff)
+                    if (stepFromC4 <= 0) {
+                        for (let s = 0; s >= stepFromC4; s -= 2) {
+                            const ly = 31 - (s - 2) * 2.5;
+                            markup += `<line x1="${x - 6}" y1="${ly}" x2="${x + 6}" y2="${ly}" stroke="${color}" stroke-width="0.9"/>`;
+                        }
+                    }
+                    if (stepFromC4 >= 12) {
+                        for (let s = 12; s <= stepFromC4; s += 2) {
+                            const ly = 31 - (s - 2) * 2.5;
+                            markup += `<line x1="${x - 6}" y1="${ly}" x2="${x + 6}" y2="${ly}" stroke="${color}" stroke-width="0.9"/>`;
+                        }
+                    }
+
+                    // Accidental symbol next to notehead
+                    if (item.accidental === -1) {
+                        markup += `<text x="${x - 9}" y="${y + 3}" text-anchor="middle" fill="${color}" font-size="10">♭</text>`;
+                    } else if (item.accidental === 1) {
+                        markup += `<text x="${x - 9}" y="${y + 3}" text-anchor="middle" fill="${color}" font-size="9">♯</text>`;
+                    }
+
+                    const dur = DURATIONS[item.durationIndex];
+                    const isHollow = dur.id === 'whole' || dur.id === 'half';
+
+                    // Notehead
+                    markup += `<ellipse cx="${x}" cy="${y}" rx="3.8" ry="2.6" transform="rotate(-18 ${x} ${y})" fill="${isHollow ? 'none' : color}" stroke="${color}" stroke-width="1.3" style="${glow}"/>`;
+
+                    // Stem for non-whole notes
+                    if (dur.id !== 'whole') {
+                        const stemUp = y >= 21;
+                        const sx = stemUp ? x + 3.4 : x - 3.4;
+                        const sy2 = stemUp ? y - 13 : y + 13;
+                        markup += `<line x1="${sx}" y1="${y}" x2="${sx}" y2="${sy2}" stroke="${color}" stroke-width="1.2"/>`;
+
+                        // Flags for eighth & sixteenth
+                        if (dur.id === 'eighth' || dur.id === 'sixteenth') {
+                            const dir = stemUp ? 1 : -1;
+                            markup += `<path d="M ${sx} ${sy2} Q ${sx + 5} ${sy2 + 3 * dir} ${sx + 3.5} ${sy2 + 7 * dir}" fill="none" stroke="${color}" stroke-width="1.2"/>`;
+                            if (dur.id === 'sixteenth') {
+                                markup += `<path d="M ${sx} ${sy2 + 4 * dir} Q ${sx + 5} ${sy2 + 7 * dir} ${sx + 3.5} ${sy2 + 11 * dir}" fill="none" stroke="${color}" stroke-width="1.2"/>`;
+                            }
+                        }
+                    }
+                }
+            });
+
+            svg.innerHTML = markup;
+
+            // Auto-scroll to playing note if out of view
+            if (state.playingIndex >= 0) {
+                const scroller = document.getElementById('staffScroll');
+                const noteX = leftPad + state.playingIndex * itemSpacing;
+                scroller.scrollTo({ left: Math.max(0, noteX - 70), behavior: 'smooth' });
+            }
+        }
+
+        function updateAllUI() {
+            updateKnobsUI();
+            renderStaff();
+        }
+
+        /* =====================================================================
+           SEQUENCER PLAYBACK ENGINE
+           ===================================================================== */
+        function stopPlayback() {
+            playbackTimers.forEach(t => clearTimeout(t));
+            playbackTimers = [];
+            state.isPlaying = false;
+            state.playingIndex = -1;
+            document.getElementById('playBtn').classList.remove('playing');
+            document.getElementById('playLabel').textContent = 'PLAY';
+            document.getElementById('playIcon').innerHTML = '<path d="M6 4l15 8-15 8z"/>';
+            renderStaff();
+        }
+
+        function startPlayback() {
+            if (state.sequence.length === 0) return;
+            ensureAudioContext();
+            stopPlayback();
+
+            state.isPlaying = true;
+            document.getElementById('playBtn').classList.add('playing');
+            document.getElementById('playLabel').textContent = 'STOP';
+            document.getElementById('playIcon').innerHTML = '<rect x="6" y="6" width="12" height="12" rx="1"/>';
+
+            let elapsedMs = 0;
+            const beatMs = (60 / state.tempo) * 1000;
+
+            state.sequence.forEach((item, idx) => {
+                const durBeats = DURATIONS[item.durationIndex].beats;
+                const durMs = durBeats * beatMs;
+
+                const t = setTimeout(() => {
+                    state.playingIndex = idx;
+                    renderStaff();
+
+                    // Blink tempo LED briefly
+                    const led = document.getElementById('tempoLed');
+                    led.classList.add('on-green');
+                    setTimeout(() => led.classList.remove('on-green'), Math.min(120, durMs * 0.4));
+
+                    if (item.type === 'note') {
+                        const freq = getFrequency(item.note, item.accidental, item.octave);
+                        playTone(freq, (durMs / 1000) * 0.92);
+                    }
+                }, elapsedMs);
+
+                playbackTimers.push(t);
+                elapsedMs += durMs;
+            });
+
+            const endTimer = setTimeout(() => {
+                stopPlayback();
+            }, elapsedMs + 60);
+            playbackTimers.push(endTimer);
+        }
+
+        /* =====================================================================
+           EVENT LISTENERS & INITIALIZATION
+           ===================================================================== */
+        function init() {
+            buildSpeakerGrille();
+
+            // Circular dial markings for Note Knob (C to B)
+            createCircularLabels('noteKnobContainer', NOTES, 62, -135, 135, (i) => {
+                state.noteIndex = i;
+                updateAllUI();
+                previewCurrentNote();
+            }, '14px');
+
+            // Circular dial markings for Octave Knob (1 to 7, with 4 EXACTLY at 0° top)
+            createCircularLabels('octaveKnobContainer', ['1','2','3','4','5','6','7'], 38, -135, 135, (i) => {
+                state.octave = i + 1;
+                updateAllUI();
+                previewCurrentNote();
+            }, '11px');
+
+            // Circular dial markings for Duration Knob (5 crisp inline SVG note icons)
+            const durLabels = DURATIONS.map(d => getDurationSVG(d.id, 'currentColor', 21));
+            createCircularLabels('durationKnobContainer', durLabels, 39, -120, 120, (i) => {
+                state.durationIndex = i;
+                updateAllUI();
+            }, '13px', true);
+
+            // Setup drag handlers on rotary knobs
+            setupKnobDrag(
+                document.getElementById('noteKnob'),
+                () => state.noteIndex,
+                (v) => { state.noteIndex = v; updateAllUI(); previewCurrentNote(); },
+                0, NOTES.length - 1, 18
+            );
+
+            setupKnobDrag(
+                document.getElementById('octaveKnob'),
+                () => state.octave,
+                (v) => { state.octave = v; updateAllUI(); previewCurrentNote(); },
+                1, 7, 20
+            );
+
+            setupKnobDrag(
+                document.getElementById('durationKnob'),
+                () => state.durationIndex,
+                (v) => { state.durationIndex = v; updateAllUI(); },
+                0, DURATIONS.length - 1, 22
+            );
+
+            // Accidental 3-position switch
+            const accSwitch = document.getElementById('accidentalSwitch');
+            accSwitch.addEventListener('click', (e) => {
+                ensureAudioContext();
+                const rect = accSwitch.getBoundingClientRect();
+                const relY = (e.clientY - rect.top) / rect.height;
+                state.accidental = relY < 0.35 ? -1 : relY > 0.65 ? 1 : 0;
+                updateAllUI();
+                previewCurrentNote();
+            });
+            document.querySelectorAll('.acc-label').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    ensureAudioContext();
+                    state.accidental = parseInt(btn.dataset.acc, 10);
+                    updateAllUI();
+                    previewCurrentNote();
+                });
+            });
+
+            // Tempo Scroll Wheel
+            const wheel = document.getElementById('tempoWheel');
+            const drum = document.getElementById('wheelDrum');
+            let wheelDragging = false;
+            let wheelLastY = 0;
+
+            const adjustTempo = (delta) => {
+                state.tempo = Math.max(40, Math.min(240, state.tempo + delta));
+                state.wheelOffset += delta * 2;
+                drum.style.backgroundPosition = `0 ${state.wheelOffset}px, 0 0`;
+                updateKnobsUI();
+            };
+
+            wheel.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                adjustTempo(e.deltaY < 0 ? 2 : -2);
+            }, { passive: false });
+
+            wheel.addEventListener('mousedown', (e) => { wheelDragging = true; wheelLastY = e.clientY; });
+            window.addEventListener('mousemove', (e) => {
+                if (!wheelDragging) return;
+                const dy = wheelLastY - e.clientY;
+                if (Math.abs(dy) >= 4) {
+                    adjustTempo(dy > 0 ? 2 : -2);
+                    wheelLastY = e.clientY;
+                }
+            });
+            window.addEventListener('mouseup', () => { wheelDragging = false; });
+
+            wheel.addEventListener('touchstart', (e) => {
+                wheelDragging = true;
+                wheelLastY = e.touches[0].clientY;
+            }, { passive: true });
+            wheel.addEventListener('touchmove', (e) => {
+                if (!wheelDragging) return;
+                const dy = wheelLastY - e.touches[0].clientY;
+                if (Math.abs(dy) >= 4) {
+                    adjustTempo(dy > 0 ? 2 : -2);
+                    wheelLastY = e.touches[0].clientY;
+                }
+            }, { passive: true });
+            wheel.addEventListener('touchend', () => { wheelDragging = false; });
+
+            document.getElementById('bpmUpBtn').addEventListener('click', () => adjustTempo(5));
+            document.getElementById('bpmDownBtn').addEventListener('click', () => adjustTempo(-5));
+
+            // REST Button
+            document.getElementById('restBtn').addEventListener('click', () => {
+                ensureAudioContext();
+                state.isRest = !state.isRest;
+                updateKnobsUI();
+            });
+
+            // ADD Button
+            document.getElementById('addBtn').addEventListener('click', () => {
+                ensureAudioContext();
+                if (state.sequence.length >= 32) return;
+                if (state.isRest) {
+                    state.sequence.push({
+                        type: 'rest',
+                        durationIndex: state.durationIndex
+                    });
+                } else {
+                    const note = NOTES[state.noteIndex];
+                    state.sequence.push({
+                        type: 'note',
+                        note,
+                        accidental: state.accidental,
+                        octave: state.octave,
+                        durationIndex: state.durationIndex
+                    });
+                    playTone(getFrequency(note, state.accidental, state.octave), 0.18);
+                }
+                updateAllUI();
+                const scroller = document.getElementById('staffScroll');
+                scroller.scrollTo({ left: scroller.scrollWidth, behavior: 'smooth' });
+            });
+
+            // PLAY Button
+            document.getElementById('playBtn').addEventListener('click', () => {
+                ensureAudioContext();
+                if (state.isPlaying) {
+                    stopPlayback();
+                } else {
+                    startPlayback();
+                }
+            });
+
+            // Discrete Utility Buttons
+            document.getElementById('undoBtn').addEventListener('click', () => {
+                stopPlayback();
+                state.sequence.pop();
+                updateAllUI();
+            });
+
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                stopPlayback();
+                state.sequence = [];
+                updateAllUI();
+            });
+
+            document.getElementById('timbreSelect').addEventListener('change', (e) => {
+                state.timbre = e.target.value;
+                previewCurrentNote();
+            });
+
+            updateAllUI();
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
