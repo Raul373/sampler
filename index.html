@@ -437,6 +437,37 @@
             background: rgba(255, 184, 48, 0.14);
             border-color: rgba(255, 184, 48, 0.65);
         }
+
+        /* ===== Toques rápidos sin retraso en móvil ===== */
+        .brass-btn, .knob-dial, .switch-slot, .wheel-housing, button {
+            touch-action: manipulation;
+        }
+
+        /* Etiqueta seleccionada: queda iluminada en blanco-dorado */
+        .engraved.is-selected,
+        .acc-label.is-selected {
+            color: #fff7e0;
+            text-shadow:
+                0 0 6px rgba(255, 232, 170, 0.85),
+                0 0 2px rgba(255, 255, 255, 0.9);
+        }
+        .engraved.is-selected svg {
+            filter: drop-shadow(0 0 3px rgba(255, 232, 170, 0.9)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.8));
+        }
+        .engraved, .acc-label {
+            transition: color 0.2s ease, text-shadow 0.2s ease;
+        }
+
+        /* LED de ligadura (blanco-dorado) */
+        .led.on-tie {
+            background: #fff4d6;
+            box-shadow: 0 0 9px #ffe3a0, 0 0 3px #ffffff;
+            animation: tiePulse 1.1s ease-in-out infinite;
+        }
+        @keyframes tiePulse {
+            0%, 100% { box-shadow: 0 0 9px #ffe3a0, 0 0 3px #ffffff; }
+            50%      { box-shadow: 0 0 3px #ffe3a0, 0 0 1px #ffffff; }
+        }
     </style>
 </head>
 <body>
@@ -526,7 +557,7 @@
                         </div>
                         <div class="flex flex-col items-center gap-1">
                             <button type="button" id="bpmUpBtn" class="text-[10px] engraved px-1 leading-none">▲</button>
-                            <div class="bpm-screen px-1.5 py-1">
+                            <div class="bpm-screen px-1.5 py-1" id="bpmScreen">
                                 <div id="bpmValue" class="text-[15px] leading-none font-bold">120</div>
                                 <div class="text-[8px] opacity-60 tracking-widest mt-0.5">BPM</div>
                             </div>
@@ -559,10 +590,13 @@
 
                 <!-- ADD Button -->
                 <div class="col-span-3 flex flex-col items-center">
-                    <button type="button" class="brass-btn" id="addBtn" aria-label="Añadir nota o silencio al pentagrama">
+                    <button type="button" class="brass-btn" id="addBtn" aria-label="Añadir nota o silencio al pentagrama. Doble clic: abrir o cerrar ligadura" title="Clic: añadir · Doble clic: abrir / cerrar ligadura">
                         <span class="green-plus">+</span>
                     </button>
-                    <span class="engraved text-[9px] mt-1.5">ADD</span>
+                    <div class="flex items-center gap-1 mt-1.5">
+                        <div class="led" id="tieLed" title="Ligadura abierta"></div>
+                        <span class="engraved text-[9px]">ADD</span>
+                    </div>
                 </div>
 
                 <!-- PLAY Button -->
@@ -699,8 +733,27 @@
             ],
             isPlaying: false,
             playingIndex: -1,
-            wheelOffset: 0
+            wheelOffset: 0,
+            ties: [],           // Ligaduras cerradas: [{ start, end }] (índices de la secuencia)
+            tieOpenIndex: null  // Índice donde se abrió una ligadura aún sin cerrar
         };
+
+
+        /* =====================================================================
+           LIGADURAS (helpers)
+           ===================================================================== */
+        function samePitch(a, b) {
+            return a && b && a.type === 'note' && b.type === 'note' &&
+                a.note === b.note && a.accidental === b.accidental && a.octave === b.octave;
+        }
+        // ¿Los índices i e i+1 están unidos por una misma ligadura cerrada?
+        function isLinkedToNext(i) {
+            return state.ties.some(t => i >= t.start && i + 1 <= t.end);
+        }
+        function itemDurationMs(item, beatMs) {
+            const d = item.durationId ? getDurationById(item.durationId) : DURATIONS[item.durationIndex || 4];
+            return d.beats * beatMs;
+        }
 
         /* =====================================================================
            WEB AUDIO API SYNTHESIZER (iOS & Android Safe)
@@ -892,11 +945,6 @@
                 }
             }, { passive: true });
             window.addEventListener('touchend', onEnd);
-
-            // Tap to cycle forward for quick mobile use
-            knobEl.addEventListener('click', () => {
-                if (Math.abs(startY) < 0) return;
-            });
         }
 
         /* =====================================================================
@@ -948,12 +996,24 @@
             const accSym = state.accidental === -1 ? '♭' : state.accidental === 1 ? '♯' : '';
             const nextIdx = state.sequence.length + 1;
             const statusEl = document.getElementById('oledStatusText');
+            const tieOpen = state.tieOpenIndex !== null;
+            const tieTag = tieOpen ? `<span style="color:#fff3d1;text-shadow:0 0 4px #ffd98a">⌒</span>` : '';
             if (state.isRest) {
-                statusEl.innerHTML = `<span class="inline-flex items-center gap-1">SIL · ${durObj.restSym} · (#${nextIdx})</span>`;
+                statusEl.innerHTML = `<span class="inline-flex items-center gap-1">${tieTag}SIL · ${durObj.restSym} · (#${nextIdx})</span>`;
             } else {
                 const durSvg = getDurationSVG(durObj.id, '#ffb830', 13);
-                statusEl.innerHTML = `<span class="inline-flex items-center gap-1">${NOTES[state.noteIndex]}${accSym}${state.octave} · <span class="inline-flex items-center">${durSvg}</span> · (#${nextIdx})</span>`;
+                statusEl.innerHTML = `<span class="inline-flex items-center gap-1">${tieTag}${NOTES[state.noteIndex]}${accSym}${state.octave} · <span class="inline-flex items-center">${durSvg}</span> · (#${nextIdx})</span>`;
             }
+            document.getElementById('tieLed').classList.toggle('on-tie', tieOpen);
+
+            // Iluminar solo la etiqueta seleccionada en cada control
+            const markSelected = (buttons, selectedIdx) => {
+                buttons.forEach((b, i) => b.classList.toggle('is-selected', i === selectedIdx));
+            };
+            markSelected(document.querySelectorAll('#noteKnobContainer > button'), state.noteIndex);
+            markSelected(document.querySelectorAll('#octaveKnobContainer > button'), state.octave - 1);
+            markSelected(document.querySelectorAll('#durationKnobContainer > button'), state.durationIndex);
+            markSelected(document.querySelectorAll('.acc-label'), state.accidental + 1);
             document.getElementById('oledCountText').textContent = `${state.sequence.length}/32`;
         }
 
@@ -976,6 +1036,39 @@
 
             // Treble Clef symbol
             markup += `<text x="5" y="30" fill="#ffb830" font-size="29" font-family="serif">𝄞</text>`;
+
+            // Vertical position of an item's notehead (rests sit at the middle line)
+            const itemY = (item) => {
+                if (item.type !== 'note') return 21;
+                const stepFromE4 = (item.octave - 4) * 7 + NOTE_DIATONIC[item.note] - 2;
+                return Math.max(5, Math.min(41, 31 - stepFromE4 * 2.5));
+            };
+            const clampY = (v) => Math.max(1.5, Math.min(44.5, v));
+
+            // Tie / slur arc between two sequence indices
+            const drawTieArc = (s, e, opts) => {
+                const a = state.sequence[s];
+                const b = state.sequence[e];
+                if (!a || !b) return '';
+                const x1 = leftPad + s * itemSpacing + 2;
+                const x2 = leftPad + e * itemSpacing - 2;
+                const y1 = itemY(a);
+                const y2 = itemY(b);
+                // Arc goes on the side opposite to the first note's stem
+                const dir = (a.type === 'note' && y1 < 21) ? -1 : 1;
+                const yA = clampY(y1 + dir * 4.5);
+                const yB = clampY(y2 + dir * 4.5);
+                const edge = dir > 0 ? Math.max(yA, yB) : Math.min(yA, yB);
+                const depth = Math.min(6, 3 + (x2 - x1) / 22);
+                const c = clampY(edge + dir * depth);
+                const c2 = clampY(c - dir * 1.4);
+                const cx1 = x1 + (x2 - x1) * 0.28;
+                const cx2 = x2 - (x2 - x1) * 0.28;
+                if (opts.open) {
+                    return `<path d="M ${x1} ${yA} C ${cx1} ${c}, ${cx2} ${c}, ${x2} ${yB}" fill="none" stroke="${opts.color}" stroke-width="1" stroke-dasharray="2 1.6" stroke-linecap="round" opacity="0.85"/>`;
+                }
+                return `<path d="M ${x1} ${yA} C ${cx1} ${c}, ${cx2} ${c}, ${x2} ${yB} C ${cx2} ${c2}, ${cx1} ${c2}, ${x1} ${yA} Z" fill="${opts.color}" stroke="${opts.color}" stroke-width="0.35" style="${opts.glow || ''}"/>`;
+            };
 
             // Draw each note or rest in sequence
             state.sequence.forEach((item, idx) => {
@@ -1049,6 +1142,31 @@
                 }
             });
 
+            // Closed ties (ligaduras)
+            state.ties.forEach(t => {
+                const active = state.playingIndex >= t.start && state.playingIndex <= t.end;
+                markup += drawTieArc(t.start, t.end, {
+                    color: active ? '#ffffff' : '#ffd27a',
+                    glow: active ? 'filter: drop-shadow(0 0 3px #ffe7b0);' : ''
+                });
+            });
+
+            // Open tie: dashed preview up to the last item, or a small hook if nothing follows yet
+            if (state.tieOpenIndex !== null && state.sequence[state.tieOpenIndex]) {
+                const last = state.sequence.length - 1;
+                if (last > state.tieOpenIndex) {
+                    markup += drawTieArc(state.tieOpenIndex, last, { open: true, color: '#fff3d1' });
+                } else {
+                    const s = state.tieOpenIndex;
+                    const a = state.sequence[s];
+                    const y = itemY(a);
+                    const dir = (a.type === 'note' && y < 21) ? -1 : 1;
+                    const x = leftPad + s * itemSpacing + 2;
+                    const yA = clampY(y + dir * 4.5);
+                    markup += `<path d="M ${x} ${yA} Q ${x + 7} ${clampY(yA + dir * 4)} ${x + 13} ${clampY(yA + dir * 2)}" fill="none" stroke="#fff3d1" stroke-width="1" stroke-dasharray="2 1.6" stroke-linecap="round"/>`;
+                }
+            }
+
             svg.innerHTML = markup;
 
             // Keep scroll at left when sequence fits, so the first note is always visible
@@ -1109,8 +1227,23 @@
                     }
 
                     if (item.type === 'note') {
-                        const freq = getFrequency(item.note, item.accidental, item.octave);
-                        playTone(freq, Math.max(0.08, (durMs / 1000) * 0.92));
+                        // Same pitch tied from the previous note: it keeps sounding, no new attack
+                        const sustained = idx > 0 && isLinkedToNext(idx - 1) && samePitch(state.sequence[idx - 1], item);
+                        if (!sustained) {
+                            // Add the durations of following tied notes with the same pitch
+                            let totalMs = durMs;
+                            let j = idx;
+                            while (isLinkedToNext(j) && samePitch(state.sequence[j], state.sequence[j + 1])) {
+                                totalMs += itemDurationMs(state.sequence[j + 1], beatMs);
+                                j++;
+                            }
+                            // Inside a slur: legato (no gap, slight overlap). Otherwise: normal articulation
+                            const soundSec = isLinkedToNext(j)
+                                ? totalMs / 1000 + 0.04
+                                : (totalMs / 1000) * 0.92;
+                            const freq = getFrequency(item.note, item.accidental, item.octave);
+                            playTone(freq, Math.max(0.08, soundSec));
+                        }
                     }
                 }, elapsedMs);
 
@@ -1181,22 +1314,9 @@
                 0, 4, 22
             );
 
-            setupKnobDrag(
-                document.getElementById('octaveKnob'),
-                () => state.octave,
-                (v) => { state.octave = v; updateAllUI(); previewCurrentNote(); },
-                1, 7, 20
-            );
-
-            setupKnobDrag(
-                document.getElementById('durationKnob'),
-                () => state.durationIndex,
-                (v) => { state.durationIndex = v; updateAllUI(); },
-                0, DURATIONS.length - 1, 22
-            );
-
             // Accidental 3-position switch
             const accSwitch = document.getElementById('accidentalSwitch');
+            const accLever = document.getElementById('accidentalLever');
             accSwitch.addEventListener('click', (e) => {
                 ensureAudioContext();
                 const rect = accSwitch.getBoundingClientRect();
@@ -1257,19 +1377,45 @@
             }, { passive: true });
             wheel.addEventListener('touchend', () => { wheelDragging = false; });
 
-            document.getElementById('bpmUpBtn').addEventListener('click', () => adjustTempo(5));
-            document.getElementById('bpmDownBtn').addEventListener('click', () => adjustTempo(-5));
+            document.getElementById('bpmUpBtn').addEventListener('click', (e) => adjustTempo(5));
+            document.getElementById('bpmDownBtn').addEventListener('click', (e) => adjustTempo(-5));
 
             // REST Button
-            document.getElementById('restBtn').addEventListener('click', () => {
+            document.getElementById('restBtn').addEventListener('click', (e) => {
                 ensureAudioContext();
                 state.isRest = !state.isRest;
                 updateKnobsUI();
             });
 
             // ADD Button
-            document.getElementById('addBtn').addEventListener('click', () => {
-                ensureAudioContext();
+            // Single click: adds the current note/rest immediately.
+            // Double click (2 clicks within DOUBLE_CLICK_MS): the first click adds the note,
+            // the second one opens the tie (if none is open) or closes it (if one is open).
+            const addBtn = document.getElementById('addBtn');
+            const DOUBLE_CLICK_MS = 340;
+            let lastAddClick = 0;
+            let lastAddedIndex = -1;
+
+            const toggleTie = () => {
+                const lastIdx = state.sequence.length - 1;
+                if (state.tieOpenIndex === null) {
+                    // Open the tie on the note the first click just added
+                    const start = lastAddedIndex >= 0 ? lastAddedIndex : lastIdx;
+                    if (start < 0) return;
+                    state.tieOpenIndex = start;
+                } else {
+                    // Close: the tie covers from the opening note to the note just added
+                    const start = state.tieOpenIndex;
+                    if (lastIdx > start) {
+                        state.ties.push({ start, end: lastIdx });
+                    }
+                    state.tieOpenIndex = null;
+                }
+                updateAllUI();
+            };
+
+            const addCurrentItem = () => {
+                lastAddedIndex = -1;
                 if (state.sequence.length >= 32) return;
                 const durId = state.activeDurations[state.durationIndex] || 'quarter';
                 if (state.isRest) {
@@ -1288,6 +1434,7 @@
                     });
                     playTone(getFrequency(note, state.accidental, state.octave), 0.18);
                 }
+                lastAddedIndex = state.sequence.length - 1;
                 updateAllUI();
                 const scroller = document.getElementById('staffScroll');
                 if (state.sequence.length > 4) {
@@ -1295,10 +1442,22 @@
                 } else {
                     scroller.scrollLeft = 0;
                 }
+            };
+
+            addBtn.addEventListener('click', () => {
+                ensureAudioContext();
+                const now = performance.now();
+                if (now - lastAddClick < DOUBLE_CLICK_MS) {
+                    lastAddClick = 0; // a third click starts a new count
+                    toggleTie();
+                    return;
+                }
+                lastAddClick = now;
+                addCurrentItem();
             });
 
             // PLAY / STOP Button
-            document.getElementById('playBtn').addEventListener('click', () => {
+            document.getElementById('playBtn').addEventListener('click', (e) => {
                 if (state.isPlaying) {
                     stopPlayback();
                 } else {
@@ -1307,15 +1466,21 @@
             });
 
             // Discrete Utility Buttons
-            document.getElementById('undoBtn').addEventListener('click', () => {
+            document.getElementById('undoBtn').addEventListener('click', (e) => {
                 stopPlayback();
                 state.sequence.pop();
+                const len = state.sequence.length;
+                // Remove ties that lost their closing note; cancel an open tie with no start
+                state.ties = state.ties.filter(t => t.end < len);
+                if (state.tieOpenIndex !== null && state.tieOpenIndex >= len) state.tieOpenIndex = null;
                 updateAllUI();
             });
 
-            document.getElementById('clearBtn').addEventListener('click', () => {
+            document.getElementById('clearBtn').addEventListener('click', (e) => {
                 stopPlayback();
                 state.sequence = [];
+                state.ties = [];
+                state.tieOpenIndex = null;
                 updateAllUI();
             });
 
