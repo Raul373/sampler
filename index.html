@@ -397,6 +397,46 @@
             border-radius: 10px;
             outline: none;
         }
+        /* Settings Modal */
+        .settings-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(8, 6, 4, 0.78);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 16px;
+        }
+        .settings-modal.open {
+            display: flex;
+        }
+        .settings-card {
+            width: 100%;
+            max-width: 340px;
+            background: linear-gradient(160deg, #211d18 0%, #141210 100%);
+            border: 1px solid rgba(212, 175, 98, 0.45);
+            border-radius: 18px;
+            padding: 18px;
+            box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+            color: #e6d3a3;
+        }
+        .dur-option {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: rgba(255, 232, 179, 0.05);
+            border: 1px solid rgba(212, 175, 98, 0.18);
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .dur-option:has(input:checked) {
+            background: rgba(255, 184, 48, 0.14);
+            border-color: rgba(255, 184, 48, 0.65);
+        }
     </style>
 </head>
 <body>
@@ -543,6 +583,12 @@
         <div class="flex gap-2">
             <button type="button" class="util-btn" id="undoBtn">Deshacer última</button>
             <button type="button" class="util-btn" id="clearBtn">Limpiar</button>
+            <button type="button" class="util-btn flex items-center justify-center px-2.5" id="settingsBtn" aria-label="Configuración de duraciones" title="Configurar duraciones de la perilla">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+            </button>
         </div>
         <select id="timbreSelect" class="util-select" aria-label="Selector de timbre">
             <option value="epiano">Piano eléctrico</option>
@@ -550,6 +596,22 @@
             <option value="warm">Onda cálida</option>
             <option value="retro">Sintetizador retro</option>
         </select>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="settings-modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+        <div class="settings-card">
+            <div class="flex items-center justify-between mb-2">
+                <h2 id="settingsTitle" class="text-sm font-bold text-amber-300 tracking-wide">Configuración de duraciones</h2>
+                <button type="button" id="closeSettingsBtn" class="text-amber-200/70 hover:text-amber-200 text-lg leading-none px-1">&times;</button>
+            </div>
+            <p class="text-[11px] text-amber-100/70 mb-3">Elige hasta <strong>5 duraciones</strong> para mostrar en la perilla <em>DURATION / REST</em>:</p>
+            <div id="durationOptionsList" class="grid grid-cols-1 gap-2 max-h-[280px] overflow-y-auto pr-1"></div>
+            <div id="settingsHint" class="text-[11px] text-amber-400 mt-2 h-4"></div>
+            <div class="flex justify-end gap-2 mt-3">
+                <button type="button" id="saveSettingsBtn" class="util-btn !bg-amber-500/20 !border-amber-400/60 !text-amber-200 font-semibold">Aplicar</button>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -567,16 +629,25 @@
         ];
 
         const DURATIONS = [
-            { id: 'whole', beats: 4, noteSym: '𝅝', restSym: '𝄻', label: 'Redonda' },
-            { id: 'half', beats: 2, noteSym: '𝅗𝅥', restSym: '𝄼', label: 'Blanca' },
-            { id: 'quarter', beats: 1, noteSym: '♩', restSym: '𝄽', label: 'Negra' },
-            { id: 'eighth', beats: 0.5, noteSym: '♪', restSym: '𝄾', label: 'Corchea' },
-            { id: 'sixteenth', beats: 0.25, noteSym: '𝅘𝅥𝅯', restSym: '𝄿', label: 'Semicorchea' }
+            { id: 'whole', beats: 4, noteSym: '𝅝', restSym: '𝄻', label: 'Redonda (4/4)', dotted: false },
+            { id: 'half_dot', beats: 3, noteSym: '𝅗𝅥.', restSym: '𝄼.', label: 'Blanca con puntillo', dotted: true, base: 'half' },
+            { id: 'half', beats: 2, noteSym: '𝅗𝅥', restSym: '𝄼', label: 'Blanca (2/4)', dotted: false },
+            { id: 'quarter_dot', beats: 1.5, noteSym: '♩.', restSym: '𝄽.', label: 'Negra con puntillo', dotted: true, base: 'quarter' },
+            { id: 'quarter', beats: 1, noteSym: '♩', restSym: '𝄽', label: 'Negra (1/4)', dotted: false },
+            { id: 'eighth_dot', beats: 0.75, noteSym: '♪.', restSym: '𝄾.', label: 'Corchea con puntillo', dotted: true, base: 'eighth' },
+            { id: 'eighth', beats: 0.5, noteSym: '♪', restSym: '𝄾', label: 'Corchea (1/8)', dotted: false },
+            { id: 'sixteenth', beats: 0.25, noteSym: '𝅘𝅥𝅯', restSym: '𝄿', label: 'Semicorchea (1/16)', dotted: false }
         ];
 
-        // Crisp inline SVG icons for the 5 musical durations
+        function getDurationById(id) {
+            return DURATIONS.find(d => d.id === id) || DURATIONS[4];
+        }
+
+        // Crisp inline SVG icons for all musical durations (including dotted notes)
         function getDurationSVG(id, color = 'currentColor', size = 20) {
-            switch (id) {
+            const dot = id.endsWith('_dot') ? `<circle cx="22.5" cy="20.5" r="2.1" fill="${color}"/>` : '';
+            const baseId = id.replace('_dot', '');
+            switch (baseId) {
                 case 'whole':
                     return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <ellipse cx="14" cy="14" rx="7.5" ry="5" transform="rotate(-14 14 14)" stroke="${color}" stroke-width="2.5"/>
@@ -584,18 +655,18 @@
                 case 'half':
                     return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <ellipse cx="11.5" cy="20.5" rx="5.5" ry="3.8" transform="rotate(-18 11.5 20.5)" stroke="${color}" stroke-width="2.2"/>
-                        <line x1="16.5" y1="19.5" x2="16.5" y2="3.5" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
+                        <line x1="16.5" y1="19.5" x2="16.5" y2="3.5" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>${dot}
                     </svg>`;
                 case 'quarter':
                     return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <ellipse cx="11.5" cy="20.5" rx="5.6" ry="3.9" transform="rotate(-18 11.5 20.5)" fill="${color}"/>
-                        <line x1="16.5" y1="19.5" x2="16.5" y2="3.5" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/>
+                        <line x1="16.5" y1="19.5" x2="16.5" y2="3.5" stroke="${color}" stroke-width="2.2" stroke-linecap="round"/>${dot}
                     </svg>`;
                 case 'eighth':
                     return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <ellipse cx="10.5" cy="20.5" rx="5.4" ry="3.8" transform="rotate(-18 10.5 20.5)" fill="${color}"/>
                         <line x1="15.3" y1="19.5" x2="15.3" y2="3.5" stroke="${color}" stroke-width="2.1" stroke-linecap="round"/>
-                        <path d="M15.3 4 C20 5.5 23 9.5 21.5 14.2" stroke="${color}" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                        <path d="M15.3 4 C20 5.5 23 9.5 21.5 14.2" stroke="${color}" stroke-width="2.2" stroke-linecap="round" fill="none"/>${dot}
                     </svg>`;
                 case 'sixteenth':
                     return `<svg width="${size}" height="${size}" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -614,16 +685,17 @@
             noteIndex: 0,       // 0 = C
             accidental: 0,      // -1 = flat, 0 = natural, 1 = sharp
             octave: 4,          // 4 = Middle C (C4) & A4=440Hz (centered at top)
-            durationIndex: 2,   // 2 = Quarter note (♩)
+            activeDurations: ['whole', 'half', 'quarter', 'eighth', 'sixteenth'],
+            durationIndex: 2,   // Index within state.activeDurations
             tempo: 120,         // BPM (40 - 240)
             isRest: false,      // Rest mode toggle
-            timbre: 'epiano',   // epiano | pluck | warm
+            timbre: 'epiano',   // epiano | pluck | warm | retro
             sequence: [
                 // Subtle starter phrase so the OLED staff looks alive right away
-                { type: 'note', note: 'C', accidental: 0, octave: 4, durationIndex: 2 },
-                { type: 'note', note: 'E', accidental: 0, octave: 4, durationIndex: 2 },
-                { type: 'note', note: 'G', accidental: 0, octave: 4, durationIndex: 2 },
-                { type: 'note', note: 'C', accidental: 0, octave: 5, durationIndex: 2 }
+                { type: 'note', note: 'C', accidental: 0, octave: 4, durationId: 'quarter' },
+                { type: 'note', note: 'E', accidental: 0, octave: 4, durationId: 'quarter' },
+                { type: 'note', note: 'G', accidental: 0, octave: 4, durationId: 'quarter' },
+                { type: 'note', note: 'C', accidental: 0, octave: 5, durationId: 'quarter' }
             ],
             isPlaying: false,
             playingIndex: -1,
@@ -838,9 +910,9 @@
             // Octave Knob: 1 to 7 -> -135° to +135° (Octave 4 is EXACTLY at 0° top center!)
             const octAngle = -135 + ((state.octave - 1) / 6) * 270;
             document.getElementById('octaveKnob').style.transform = `rotate(${octAngle}deg)`;
-
-            // Duration Knob: 0 to 4 -> -120° to +120°
-            const durAngle = -120 + (state.durationIndex / (DURATIONS.length - 1)) * 240;
+            // Duration Knob: 0 to activeDurations.length - 1
+            const durCount = Math.max(2, state.activeDurations.length);
+            const durAngle = -120 + (state.durationIndex / (durCount - 1)) * 240;
             document.getElementById('durationKnob').style.transform = `rotate(${durAngle}deg)`;
 
             // Accidental Lever position: flat = 18%, natural = 50%, sharp = 82%
@@ -871,7 +943,8 @@
             }
 
             // OLED Status Line with inline SVG duration icon
-            const durObj = DURATIONS[state.durationIndex];
+            const durId = state.activeDurations[state.durationIndex] || 'quarter';
+            const durObj = getDurationById(durId);
             const accSym = state.accidental === -1 ? '♭' : state.accidental === 1 ? '♯' : '';
             const nextIdx = state.sequence.length + 1;
             const statusEl = document.getElementById('oledStatusText');
@@ -887,8 +960,8 @@
         function renderStaff() {
             const svg = document.getElementById('staffSvg');
             const itemSpacing = 28;
-            const leftPad = 32;
-            const width = Math.max(180, leftPad + state.sequence.length * itemSpacing + 16);
+            const leftPad = 38;
+            const width = Math.max(180, leftPad + state.sequence.length * itemSpacing + 18);
             svg.setAttribute('width', width);
             svg.setAttribute('viewBox', `0 0 ${width} 46`);
 
@@ -910,14 +983,15 @@
                 const isActive = idx === state.playingIndex;
                 const color = isActive ? '#ffffff' : '#ffb830';
                 const glow = isActive ? 'filter: drop-shadow(0 0 4px #ffcf66);' : '';
+                const dur = item.durationId ? getDurationById(item.durationId) : DURATIONS[item.durationIndex || 4];
+                const baseId = dur.base || dur.id;
 
                 if (isActive) {
                     markup += `<rect x="${x - 10}" y="4" width="20" height="38" rx="4" fill="rgba(255,184,48,0.18)"/>`;
                 }
 
                 if (item.type === 'rest') {
-                    const sym = DURATIONS[item.durationIndex].restSym;
-                    markup += `<text x="${x}" y="25" text-anchor="middle" fill="${color}" font-size="16" style="${glow}">${sym}</text>`;
+                    markup += `<text x="${x}" y="25" text-anchor="middle" fill="${color}" font-size="16" style="${glow}">${dur.restSym}</text>`;
                 } else {
                     // Calculate vertical step relative to E4 (bottom line = step 0, y = 31)
                     // Each diatonic step is 2.5px
@@ -946,24 +1020,28 @@
                         markup += `<text x="${x - 9}" y="${y + 3}" text-anchor="middle" fill="${color}" font-size="9">♯</text>`;
                     }
 
-                    const dur = DURATIONS[item.durationIndex];
-                    const isHollow = dur.id === 'whole' || dur.id === 'half';
+                    const isHollow = baseId === 'whole' || baseId === 'half';
 
                     // Notehead
                     markup += `<ellipse cx="${x}" cy="${y}" rx="3.8" ry="2.6" transform="rotate(-18 ${x} ${y})" fill="${isHollow ? 'none' : color}" stroke="${color}" stroke-width="1.3" style="${glow}"/>`;
 
+                    // Dot for dotted durations
+                    if (dur.dotted) {
+                        markup += `<circle cx="${x + 6.5}" cy="${y - 0.5}" r="1.4" fill="${color}" style="${glow}"/>`;
+                    }
+
                     // Stem for non-whole notes
-                    if (dur.id !== 'whole') {
+                    if (baseId !== 'whole') {
                         const stemUp = y >= 21;
                         const sx = stemUp ? x + 3.4 : x - 3.4;
                         const sy2 = stemUp ? y - 13 : y + 13;
                         markup += `<line x1="${sx}" y1="${y}" x2="${sx}" y2="${sy2}" stroke="${color}" stroke-width="1.2"/>`;
 
                         // Flags for eighth & sixteenth
-                        if (dur.id === 'eighth' || dur.id === 'sixteenth') {
+                        if (baseId === 'eighth' || baseId === 'sixteenth') {
                             const dir = stemUp ? 1 : -1;
                             markup += `<path d="M ${sx} ${sy2} Q ${sx + 5} ${sy2 + 3 * dir} ${sx + 3.5} ${sy2 + 7 * dir}" fill="none" stroke="${color}" stroke-width="1.2"/>`;
-                            if (dur.id === 'sixteenth') {
+                            if (baseId === 'sixteenth') {
                                 markup += `<path d="M ${sx} ${sy2 + 4 * dir} Q ${sx + 5} ${sy2 + 7 * dir} ${sx + 3.5} ${sy2 + 11 * dir}" fill="none" stroke="${color}" stroke-width="1.2"/>`;
                             }
                         }
@@ -973,9 +1051,11 @@
 
             svg.innerHTML = markup;
 
-            // Auto-scroll to playing note if out of view
-            if (state.playingIndex >= 0) {
-                const scroller = document.getElementById('staffScroll');
+            // Keep scroll at left when sequence fits, so the first note is always visible
+            const scroller = document.getElementById('staffScroll');
+            if (state.sequence.length <= 4 && state.playingIndex < 0) {
+                scroller.scrollLeft = 0;
+            } else if (state.playingIndex >= 0) {
                 const noteX = leftPad + state.playingIndex * itemSpacing;
                 scroller.scrollTo({ left: Math.max(0, noteX - 70), behavior: 'smooth' });
             }
@@ -1014,21 +1094,23 @@
             const beatMs = (60 / state.tempo) * 1000;
 
             state.sequence.forEach((item, idx) => {
-                const durBeats = DURATIONS[item.durationIndex].beats;
+                const durObj = item.durationId ? getDurationById(item.durationId) : DURATIONS[item.durationIndex || 4];
+                const durBeats = durObj.beats;
                 const durMs = durBeats * beatMs;
 
                 const t = setTimeout(() => {
                     state.playingIndex = idx;
                     renderStaff();
 
-                    // Blink tempo LED briefly
-                    const led = document.getElementById('tempoLed');
-                    led.classList.add('on-green');
-                    setTimeout(() => led.classList.remove('on-green'), Math.min(120, durMs * 0.4));
+                    const tempoLed = document.getElementById('tempoLed');
+                    if (tempoLed) {
+                        tempoLed.classList.add('on-green');
+                        setTimeout(() => tempoLed.classList.remove('on-green'), Math.min(120, durMs * 0.6));
+                    }
 
                     if (item.type === 'note') {
                         const freq = getFrequency(item.note, item.accidental, item.octave);
-                        playTone(freq, (durMs / 1000) * 0.92);
+                        playTone(freq, Math.max(0.08, (durMs / 1000) * 0.92));
                     }
                 }, elapsedMs);
 
@@ -1038,13 +1120,21 @@
 
             const endTimer = setTimeout(() => {
                 stopPlayback();
-            }, elapsedMs + 60);
+            }, elapsedMs + 80);
             playbackTimers.push(endTimer);
         }
 
-        /* =====================================================================
-           EVENT LISTENERS & INITIALIZATION
-           ===================================================================== */
+        function rebuildDurationLabels() {
+            const container = document.getElementById('durationKnobContainer');
+            // Remove previous label buttons, keeping the knob itself
+            container.querySelectorAll('button').forEach(b => b.remove());
+            const durLabels = state.activeDurations.map(id => getDurationSVG(id, 'currentColor', 21));
+            createCircularLabels('durationKnobContainer', durLabels, 39, -120, 120, (i) => {
+                state.durationIndex = i;
+                updateAllUI();
+            }, '13px', true);
+        }
+
         function init() {
             buildSpeakerGrille();
 
@@ -1062,12 +1152,8 @@
                 previewCurrentNote();
             }, '11px');
 
-            // Circular dial markings for Duration Knob (5 crisp inline SVG note icons)
-            const durLabels = DURATIONS.map(d => getDurationSVG(d.id, 'currentColor', 21));
-            createCircularLabels('durationKnobContainer', durLabels, 39, -120, 120, (i) => {
-                state.durationIndex = i;
-                updateAllUI();
-            }, '13px', true);
+            // Circular dial markings for Duration Knob
+            rebuildDurationLabels();
 
             // Setup drag handlers on rotary knobs
             setupKnobDrag(
@@ -1075,6 +1161,24 @@
                 () => state.noteIndex,
                 (v) => { state.noteIndex = v; updateAllUI(); previewCurrentNote(); },
                 0, NOTES.length - 1, 18
+            );
+
+            setupKnobDrag(
+                document.getElementById('octaveKnob'),
+                () => state.octave,
+                (v) => { state.octave = v; updateAllUI(); previewCurrentNote(); },
+                1, 7, 20
+            );
+
+            setupKnobDrag(
+                document.getElementById('durationKnob'),
+                () => state.durationIndex,
+                (v) => {
+                    const maxIdx = Math.max(0, state.activeDurations.length - 1);
+                    state.durationIndex = Math.max(0, Math.min(maxIdx, v));
+                    updateAllUI();
+                },
+                0, 4, 22
             );
 
             setupKnobDrag(
@@ -1167,10 +1271,11 @@
             document.getElementById('addBtn').addEventListener('click', () => {
                 ensureAudioContext();
                 if (state.sequence.length >= 32) return;
+                const durId = state.activeDurations[state.durationIndex] || 'quarter';
                 if (state.isRest) {
                     state.sequence.push({
                         type: 'rest',
-                        durationIndex: state.durationIndex
+                        durationId: durId
                     });
                 } else {
                     const note = NOTES[state.noteIndex];
@@ -1179,18 +1284,21 @@
                         note,
                         accidental: state.accidental,
                         octave: state.octave,
-                        durationIndex: state.durationIndex
+                        durationId: durId
                     });
                     playTone(getFrequency(note, state.accidental, state.octave), 0.18);
                 }
                 updateAllUI();
                 const scroller = document.getElementById('staffScroll');
-                scroller.scrollTo({ left: scroller.scrollWidth, behavior: 'smooth' });
+                if (state.sequence.length > 4) {
+                    scroller.scrollTo({ left: scroller.scrollWidth, behavior: 'smooth' });
+                } else {
+                    scroller.scrollLeft = 0;
+                }
             });
 
-            // PLAY Button
+            // PLAY / STOP Button
             document.getElementById('playBtn').addEventListener('click', () => {
-                ensureAudioContext();
                 if (state.isPlaying) {
                     stopPlayback();
                 } else {
@@ -1214,6 +1322,61 @@
             document.getElementById('timbreSelect').addEventListener('change', (e) => {
                 state.timbre = e.target.value;
                 previewCurrentNote();
+            });
+
+            // Settings Modal Logic (Choose 2 to 5 durations for the knob)
+            const modal = document.getElementById('settingsModal');
+            const listEl = document.getElementById('durationOptionsList');
+            const hintEl = document.getElementById('settingsHint');
+
+            function renderSettingsList() {
+                hintEl.textContent = '';
+                listEl.innerHTML = DURATIONS.map(d => {
+                    const checked = state.activeDurations.includes(d.id) ? 'checked' : '';
+                    return `<label class="dur-option">
+                        <span class="flex items-center gap-2.5">
+                            <span class="w-6 flex items-center justify-center text-amber-300">${getDurationSVG(d.id, '#ffb830', 18)}</span>
+                            <span>${d.label}</span>
+                        </span>
+                        <input type="checkbox" value="${d.id}" ${checked} class="accent-amber-400 w-4 h-4">
+                    </label>`;
+                }).join('');
+
+                listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+                    cb.addEventListener('change', () => {
+                        const checkedCount = listEl.querySelectorAll('input:checked').length;
+                        if (checkedCount > 5) {
+                            cb.checked = false;
+                            hintEl.textContent = 'Máximo 5 duraciones en la perilla.';
+                        } else if (checkedCount < 2) {
+                            cb.checked = true;
+                            hintEl.textContent = 'Selecciona al menos 2 duraciones.';
+                        } else {
+                            hintEl.textContent = `${checkedCount}/5 seleccionadas`;
+                        }
+                    });
+                });
+            }
+
+            document.getElementById('settingsBtn').addEventListener('click', () => {
+                renderSettingsList();
+                modal.classList.add('open');
+            });
+            document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+                modal.classList.remove('open');
+            });
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.remove('open');
+            });
+            document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+                const selected = Array.from(listEl.querySelectorAll('input:checked')).map(i => i.value);
+                if (selected.length >= 2 && selected.length <= 5) {
+                    state.activeDurations = selected;
+                    state.durationIndex = Math.min(state.durationIndex, selected.length - 1);
+                    rebuildDurationLabels();
+                    updateAllUI();
+                    modal.classList.remove('open');
+                }
             });
 
             updateAllUI();
